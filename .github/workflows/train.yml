@@ -4,6 +4,13 @@
 # A run can also resume a specific run with `resume_run=<id>`.
 name: train
 
+# Only one training run at a time.  A scheduled run that fires while another is
+# still training waits in the queue instead of starting a second copy from the
+# same checkpoint (which wastes a runner and forks the model lineage).
+concurrency:
+  group: kizu-train
+  cancel-in-progress: false
+
 on:
   schedule:
     # continuous training of the single KizuSmall model: every 6h a new run
