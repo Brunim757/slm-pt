@@ -28,6 +28,13 @@ struct Config {
   float grad_clip = 1.0f;
   int warmup = 100;
   int max_steps = 1000000000;
+  // >0: anneal the cosine on the GLOBAL step (restored from the checkpoint), so
+  // the schedule continues across resumed runs instead of restarting.  0 = old
+  // per-run behaviour (wall-clock or per-run step cosine).
+  int total_steps = 0;
+  // Fraction of the peak lr kept once the global cosine finishes.  Keeps a long
+  // continuous run making slow progress instead of freezing at lr = 0.
+  float lr_floor = 0.05f;
 
   uint64_t seed = 1337;
 

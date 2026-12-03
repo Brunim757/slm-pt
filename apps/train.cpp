@@ -52,6 +52,8 @@ int main(int argc, char** argv) {
   cfg.batch = argi(argc, argv, "--batch", cfg.batch);
   cfg.mlp_hidden = argi(argc, argv, "--mlp", cfg.mlp_hidden);
   cfg.max_steps = argi(argc, argv, "--steps", cfg.max_steps);
+  cfg.total_steps = argi(argc, argv, "--total-steps", cfg.total_steps);
+  cfg.lr_floor = argf(argc, argv, "--lr-floor", cfg.lr_floor);
   cfg.warmup = argi(argc, argv, "--warmup", cfg.warmup);
   cfg.save_every = argi(argc, argv, "--save-every", cfg.save_every);
   cfg.sample_every = argi(argc, argv, "--sample-every", cfg.sample_every);
@@ -189,9 +191,22 @@ int main(int argc, char** argv) {
     pf_fwd += w_fwd; pf_ce += w_ce; pf_bwd += w_bwd;
 
     float lr = cfg.lr;
-    if (gstep <= cfg.warmup)
+    if (gstep <= cfg.warmup) {
       lr *= static_cast<float>(gstep) / cfg.warmup;
-    else {
+    } else if (cfg.total_steps > 0) {
+      // Anneal on the GLOBAL step, which survives resumes.  A per-run
+      // wall-clock (or per-run step) cosine restarts at the top of every resumed
+      // run, so the model is repeatedly kicked back to the peak lr and the
+      // held-out loss oscillates instead of falling (observed: ppl bouncing
+      // 22.3 / 23.5 / 23.4 across three consecutive runs, each ending at lr~0).
+      // The global schedule never restarts; it lands on lr_floor (not 0) so a
+      // long continuous job keeps improving slowly instead of freezing.
+      float p = static_cast<float>(gstep - cfg.warmup) /
+                static_cast<float>(cfg.total_steps - cfg.warmup + 1);
+      p = std::min(1.f, std::max(0.f, p));
+      const float cos = 0.5f * (1.f + std::cos(3.14159265f * p));
+      lr *= cfg.lr_floor + (1.f - cfg.lr_floor) * cos;
+    } else {
       float p = 0.f;
       if (cfg.max_minutes > 0) {
         // Anneal by wall-clock: whatever runner speed we draw, the cosine ends

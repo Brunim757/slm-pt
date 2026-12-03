@@ -69,6 +69,12 @@ on:
       lr:
         description: "learning rate"
         default: "6e-4"
+      total_steps:
+        description: "global-step cosine horizon (shared across resumed runs; keeps lr falling monotonically)"
+        default: "40000"
+      lr_floor:
+        description: "fraction of peak lr kept after the cosine ends"
+        default: "0.05"
       resume_run:
         description: "run id to resume from (empty = fresh)"
         default: ""
@@ -241,6 +247,8 @@ jobs:
             --block ${{ github.event.inputs.block || '512' }} \
             --batch ${{ github.event.inputs.batch || '32' }} \
             --lr ${{ github.event.inputs.lr || '6e-4' }} \
+            --total-steps ${{ github.event.inputs.total_steps || '40000' }} \
+            --lr-floor ${{ github.event.inputs.lr_floor || '0.05' }} \
             --steps ${{ github.event.inputs.steps || '100000' }} \
             --max-minutes ${{ github.event.inputs.max_minutes || '300' }} \
             --save-every 500 --sample-every 500 --threads "$(nproc)" $RESUME
